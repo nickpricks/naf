@@ -1,0 +1,14 @@
+{
+  "name": "feeder",
+  "version": "1.0.0",
+  "description": "News/article TLDR feeder — feed it a URL, RSS feed, or search term; get a TLDR + key bullets. Zero dependencies.",
+  "bin": { "feeder": "feeder.js" },
+  "type": "commonjs",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node feeder.js",
+    "test": "node --test",
+    "bench": "node bench/bench.js"
+  },
+  "license": "MIT"
+}

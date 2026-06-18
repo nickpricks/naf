@@ -1,0 +1,17 @@
+# Generated digests from feeder runs
+feeder-*.json
+feeder-*.md
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Go build output
+go/feeder
+go/feeder.exe
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
