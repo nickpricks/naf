@@ -15,6 +15,8 @@ const { looksBlocked } = require('./extract');
  * @property {number} limit - Max items/results per input.
  * @property {?('md'|'json')} out - File output format, or null for none.
  * @property {string} dir - Directory for saved files.
+ * @property {string[]} files - Local files to summarize (no network).
+ * @property {boolean} [stdin] - Read content from stdin and summarize it.
  * @property {boolean} [search] - Force inputs to be treated as search terms.
  * @property {boolean} [rss] - Force URLs to be treated as feeds.
  * @property {boolean} [quiet] - Suppress console output.
@@ -34,7 +36,7 @@ const { looksBlocked } = require('./extract');
 function parseArgs(argv, cwd = '.') {
   const inputs = [];
   /** @type {Flags} */
-  const flags = { bullets: 5, limit: 5, out: null, dir: cwd };
+  const flags = { bullets: 5, limit: 5, out: null, dir: cwd, files: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     switch (a) {
@@ -42,12 +44,14 @@ function parseArgs(argv, cwd = '.') {
       case '--rss': flags.rss = true; break;
       case '--quiet': flags.quiet = true; break;
       case '--debug': flags.debug = true; break;
+      case '--stdin': flags.stdin = true; break;
       case '--no-prompt': flags.noPrompt = true; break;
       case '-h': case '--help': flags.help = true; break;
       case '--bullets': flags.bullets = parseInt(argv[++i], 10) || 5; break;
       case '--limit': flags.limit = parseInt(argv[++i], 10) || 5; break;
       case '--out': flags.out = argv[++i] || null; break;
       case '--dir': flags.dir = argv[++i] || cwd; break;
+      case '--file': { const f = argv[++i]; if (f) flags.files.push(f); break; }
       default: inputs.push(a);
     }
   }

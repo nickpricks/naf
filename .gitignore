@@ -6,6 +6,15 @@ feeder-*.md
 node_modules/
 npm-debug.log*
 
+# Web (Vite) build output
+web/dist/
+
+# Local env (keep .env.example tracked)
+.env
+.env.local
+.env.*.local
+!.env.example
+
 # Go build output
 go/feeder
 go/feeder.exe

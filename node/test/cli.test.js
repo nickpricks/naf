@@ -48,6 +48,17 @@ test('parseArgs: -h sets help', () => {
   assert.equal(parseArgs(['--help'], '.').flags.help, true);
 });
 
+test('parseArgs: --file is repeatable and --stdin is a boolean', () => {
+  const { inputs, flags } = parseArgs(['--file', 'a.txt', '--file', 'b.html', '--stdin'], '.');
+  assert.deepEqual(flags.files, ['a.txt', 'b.html']);
+  assert.equal(flags.stdin, true);
+  assert.deepEqual(inputs, []); // files are not positional inputs
+});
+
+test('parseArgs: files defaults to empty array', () => {
+  assert.deepEqual(parseArgs(['x'], '.').flags.files, []);
+});
+
 test('isUrl: recognizes http and https only', () => {
   assert.equal(isUrl('http://a.com'), true);
   assert.equal(isUrl('https://a.com'), true);

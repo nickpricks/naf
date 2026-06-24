@@ -8,8 +8,8 @@ shells on top of each, learning the trade-offs hands-on.
 
 | Core | Location | Language | Status | Powers |
 |------|----------|----------|--------|--------|
-| **JS core** | `lib/` + `feeder.js` | Node ≥18, zero deps | ✅ built + tested | CLI, Local web, Electron |
-| **Go core** | `go/` | Go, stdlib only | ✅ built | CLI, Wails, Tauri sidecar |
+| **JS core** | `node/` (`lib/`, `feeder.js`, `server.js`) | Node ≥18, zero deps | ✅ built + tested | CLI, Local web, Electron |
+| **Go core** | `go/` | Go, stdlib only | ✅ built + tested | CLI, Wails, Tauri sidecar |
 
 Both cores implement the same pipeline (`fetch → extract → rss/search →
 summarize → output`) and the same CLI flags. Each desktop framework binds to
@@ -32,28 +32,29 @@ whichever core fits it best.
 
 ## Phase 0 — Cores + CLI ✅
 
-- ✅ **JS core** (`lib/`): `fetch`, `extract`, `rss`, `search`, `summarize`,
-  `output`, `cli`.
+- ✅ **JS core** (`node/lib/`): `fetch`, `extract`, `rss`, `search`, `summarize`,
+  `output`, `cli`, `feed`.
 - ✅ **Go core** (`go/`): same pipeline, single static binary via `go build`,
   stdlib only (`net/http`, `regexp`, `encoding/json`).
 - ✅ CLI (both cores) with interactive output menu, `--out`, `--debug`, etc.
 - ✅ Paywall / bot-wall / JS-gate detection (`looksBlocked`, `blockReason`).
-- ✅ Pure helpers extracted to `lib/cli.js`; private helpers exported for tests.
-- ✅ `node:test` suite (47 tests) — `npm test`; JS benchmarks — `npm run bench`.
+- ✅ Pure helpers extracted to `node/lib/cli.js`; private helpers exported for tests.
+- ✅ `node:test` suite (54 tests) — `npm test`; JS benchmarks — `npm run bench`.
 - ✅ Go tests (`go test ./...`) + benchmarks (`go test -bench=. ./...`),
   mirroring the JS suite and using the same fixture dimensions.
 - ⬜ **Go core parity gaps to close** (the JS core is still ahead):
   - ⬜ Port `looksBlocked` + `blockReason` (paywall/JS-gate detection).
   - ⬜ Port the `--debug` diagnostics.
 
-## Phase 1 — `--file` / stdin input ⬜ (both cores)
+## Phase 1 — `--file` / stdin input 🚧 (JS done; Go pending)
 
 Sidesteps paywalls by summarizing text the user already has.
 
-- ⬜ `--file <path>` reads local text and summarizes it.
-- ⬜ `--stdin` mode: `pbpaste | node feeder.js --stdin` (and the Go equivalent).
-- ⬜ Reuse `summarize()` directly; no fetch path.
-- ⬜ Tests for a pure `readInput()` helper (bytes -> text).
+- ✅ `--file <path>` (repeatable) summarizes a local text/HTML file.
+- ✅ `--stdin` mode: `pbpaste | node feeder.js --stdin`.
+- ✅ `lib/feed.js` `feedContent()` — HTML-aware (extract) vs. plain text; no fetch.
+- ✅ Tests for `feedContent` / `looksLikeHtml` + parseArgs `--file`/`--stdin`.
+- ⬜ Go equivalent (`--file`/`--stdin`) to keep cores at parity.
 
 ---
 
@@ -64,23 +65,31 @@ Go binary. Build order goes lightest → heaviest within each.
 
 ### JS track (Node core)
 
-#### Phase 2 — Local web app (zero deps) ⬜  ← recommended first UI overall
+#### Phase 2 — Local web app 🚧  ← in progress
 
-Node built-in `http` server serving one static page that POSTs to a JSON API.
-No framework, no bundler.
+Backend done; frontend is **Vite + React** in `/web` (decided), talking to the
+zero-dep Node API. Backend stays dependency-free; React deps isolated to `/web`.
 
-- ⬜ `server.js` using `node:http` — routes: `GET /`, `POST /api/feed`.
-- ⬜ `public/index.html` — input box, options, results (vanilla JS `fetch`).
-- ⬜ `npm run serve` → `http://localhost:8787`.
-- **Pros:** lightest; reuses core verbatim; runs anywhere with Node.
-- **Cons:** browser tab, not a native window.
+- ✅ `node/lib/feed.js` — shared orchestration `feed(input,{mode,bullets,limit,onDebug})`;
+  CLI refactored to use it (behavior identical); `feedContent()` for the paste/local path.
+- ✅ `node/server.js` — `node:http`: `GET /api/health`, `POST /api/feed`,
+  static serving of `web/dist` (placeholder until built). `npm run serve` → `:8787`.
+- ✅ API contract documented in [API.md](API.md); safe boundary (always returns records).
+- ✅ `/web` scaffolded (bun + Vite + React + TS, oxlint) with the feeder UI:
+  URL/feed/search input + mode toggle, paste text/HTML box, bullets/limit, result cards.
+- ✅ `web/src/api.ts` — typed transport adapter (fetch now; `window.feeder` bridge
+  for Electron/Wails later) + `web/src/types.ts` mirroring the contract.
+- ✅ Vite dev proxy `/api` → `:8787`.
+- ⬜ Verify end-to-end (`bun run dev` + `npm run serve`), polish styling/states.
+- **Pros:** reuses core verbatim; UI reusable by Electron + Wails.
+- **Cons:** browser tab (until wrapped by a desktop shell).
 
 #### Phase 4 — Electron desktop ⬜
 
 Native window that runs the Node core directly — zero porting.
 
-- ⬜ Scaffold `desktop-electron/` (main + preload + renderer).
-- ⬜ `require('../lib/...')` in the main process; IPC to the renderer UI.
+- ⬜ Scaffold `desktop/electron/` (main + preload + renderer).
+- ⬜ `require('../../node/lib/...')` in the main process; IPC to the renderer UI.
 - **Pros:** runs Node core as-is; easiest IPC for us; richest ecosystem.
 - **Cons:** heavy (~150 MB, bundles Chromium + Node); largest dependency.
 
@@ -92,7 +101,7 @@ Wails is the Go-native desktop framework: Go backend + web frontend rendered in
 the **system webview** (no bundled Chromium), small binaries. The natural Go
 analog to Electron/Tauri.
 
-- ⬜ Scaffold `desktop-wails/`; reuse the Phase-2 web UI as the frontend.
+- ⬜ Scaffold `desktop/wails/`; reuse the Phase-2 web UI as the frontend.
 - ⬜ Bind Go core functions (extract/summarize/feed/search) as Wails methods
   callable straight from JS — no separate process, no IPC plumbing.
 - ⬜ `wails build` → single native app.
@@ -106,7 +115,7 @@ analog to Electron/Tauri.
 Tauri's shell is Rust (no pure-Go Tauri), so the Go path here is to ship the Go
 `feeder` binary as a Tauri **sidecar** and call it from the web UI.
 
-- ⬜ Scaffold `desktop-tauri/` (Rust shell + Phase-2 web UI).
+- ⬜ Scaffold `desktop/tauri/` (Rust shell + Phase-2 web UI).
 - ⬜ Bundle the Go binary as a sidecar; UI → invoke sidecar → JSON back.
 - **Pros:** tiny binary; reuses the Go core unchanged.
 - **Cons:** two toolchains (Rust + Go); sidecar packaging; more moving parts
